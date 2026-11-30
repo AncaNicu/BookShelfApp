@@ -1,9 +1,8 @@
 package com.bookshelf.repository.inmemory;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.bookshelf.model.Book;
@@ -11,21 +10,25 @@ import com.bookshelf.repository.interfaces.IBookRepository;
 
 public class InMemoryBookRepository implements IBookRepository 
 {
-	private final Map<Integer, Book> books;
-	private int nextId;
+	private final InMemoryDatabase database;
 	
-	public InMemoryBookRepository() 
+	public InMemoryBookRepository()
 	{
-		this.books = new HashMap<>();
-		this.nextId = 1;
+	    this(new InMemoryDatabase());
+	}
+	
+	public InMemoryBookRepository(InMemoryDatabase database)
+	{
+		this.database = Objects.requireNonNull(database, 
+				"Database could not be null");
 	}
 
 	@Override
 	public Book addBook(Book book) 
 	{
-		book.setBookId(nextId);
-		this.books.put(nextId, book);
-		this.nextId++;
+		book.setBookId(database.nextBookId);
+		database.books.put(database.nextBookId, book);
+		database.nextBookId++;
 		
 		return book;
 	}
@@ -33,25 +36,25 @@ public class InMemoryBookRepository implements IBookRepository
 	@Override
 	public Optional<Book> findBookById(int bookId) 
 	{
-		return Optional.ofNullable(this.books.get(bookId));
+		return Optional.ofNullable(database.books.get(bookId));
 	}
 
 	@Override
 	public List<Book> getAllBooks() 
 	{
-		return new ArrayList<>(this.books.values());
+		return new ArrayList<>(database.books.values());
 	}
 
 	@Override
 	public boolean updateBook(int bookId, Book updatedBook) 
 	{
-		if(!this.books.containsKey(bookId))
+		if(!database.books.containsKey(bookId))
 		{
 			return false;
 		}
 		
 		updatedBook.setBookId(bookId);
-		this.books.put(bookId, updatedBook);
+		database.books.put(bookId, updatedBook);
 		
 		return true;
 	}
@@ -59,13 +62,13 @@ public class InMemoryBookRepository implements IBookRepository
 	@Override
 	public boolean deleteBook(int bookId) 
 	{
-		return this.books.remove(bookId) != null;
+		return database.books.remove(bookId) != null;
 	}
 
 	@Override
 	public boolean existsDuplicate(Book book) 
 	{
-		for(Book b : books.values())
+		for(Book b : database.books.values())
 		{
 			if(b.checkEquality(book))
 			{
@@ -79,7 +82,7 @@ public class InMemoryBookRepository implements IBookRepository
 	@Override
 	public boolean existsDuplicate(Book book, int excludedBookId) 
 	{
-		for(Book b : books.values())
+		for(Book b : database.books.values())
 		{
 			if(b.checkEquality(book) && b.getBookId() != excludedBookId)
 			{

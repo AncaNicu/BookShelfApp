@@ -35,6 +35,20 @@ public class Book
 		this.rating = rating;
 	}
 	
+	//copy constructor
+	public Book(Book book)
+	{
+		Objects.requireNonNull(book, "Book cannot be null.");
+		this.bookId = book.bookId;
+		this.title = book.title;
+		this.publicationYear = book.publicationYear;
+		this.totalPages = book.totalPages;
+		this.status = book.status;
+		this.authorId = book.authorId;
+		this.genreId = book.genreId;
+		this.rating = book.rating;
+	}
+	
 	public Book(String title, int publicationYear, int totalPages,
 			ReadingStatus status, int authorId, int genreId)
 	{

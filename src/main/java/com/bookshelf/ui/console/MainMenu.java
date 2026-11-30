@@ -38,7 +38,7 @@ public class MainMenu extends Menu
 			
 			switch(option)
 			{
-			case 0:
+			case EXIT_OPTION:
 				break;
 			case 1:
 				secondaryMenu = new BooksMenu(bookService, authorService,

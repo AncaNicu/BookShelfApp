@@ -11,6 +11,15 @@ public class Genre
 		validateName(name);
 		this.name = name;
 	}
+	
+	//copy constructor
+	public Genre(Genre genre)
+	{
+		Objects.requireNonNull(genre, "Genre cannot be null.");
+		
+		this.genreId = genre.genreId;
+		this.name = genre.name;
+	}
 
 	public int getGenreId() 
 	{

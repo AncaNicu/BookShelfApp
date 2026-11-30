@@ -1,9 +1,8 @@
 package com.bookshelf.repository.inmemory;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.bookshelf.model.Author;
@@ -11,21 +10,25 @@ import com.bookshelf.repository.interfaces.IAuthorRepository;
 
 public class InMemoryAuthorRepository implements IAuthorRepository 
 {
-	private final Map<Integer, Author> authors;
-	private int nextId;
+	private final InMemoryDatabase database;
 	
 	public InMemoryAuthorRepository()
 	{
-		this.authors = new HashMap<>();
-		this.nextId = 1;
+	    this(new InMemoryDatabase());
+	}
+	
+	public InMemoryAuthorRepository(InMemoryDatabase database)
+	{
+		this.database = Objects.requireNonNull(database, 
+				"Database could not be null");
 	}
 
 	@Override
 	public Author addAuthor(Author author) 
 	{	
-		author.setAuthorId(this.nextId);
-		this.authors.put(this.nextId, author);
-		this.nextId++;
+		author.setAuthorId(database.nextAuthorId);
+		database.authors.put(database.nextAuthorId, author);
+		database.nextAuthorId++;
 		
 		return author;
 	}
@@ -33,25 +36,25 @@ public class InMemoryAuthorRepository implements IAuthorRepository
 	@Override
 	public Optional<Author> findAuthorById(int authorId) 
 	{
-		return Optional.ofNullable(this.authors.get(authorId));
+		return Optional.ofNullable(database.authors.get(authorId));
 	}
 
 	@Override
 	public List<Author> getAllAuthors() 
 	{
-		return new ArrayList<>(this.authors.values());
+		return new ArrayList<>(database.authors.values());
 	}
 
 	@Override
 	public boolean updateAuthor(int authorId, Author updatedAuthor) 
 	{	
-		if(!this.authors.containsKey(authorId))
+		if(!database.authors.containsKey(authorId))
 		{
 			return false;
 		}
 		
 		updatedAuthor.setAuthorId(authorId);
-		this.authors.put(authorId, updatedAuthor);
+		database.authors.put(authorId, updatedAuthor);
 		
 		return true;
 	}
@@ -59,7 +62,7 @@ public class InMemoryAuthorRepository implements IAuthorRepository
 	@Override
 	public boolean deleteAuthor(int authorId) 
 	{		
-		return this.authors.remove(authorId) != null;
+		return database.authors.remove(authorId) != null;
 	}
 
 	//checks if an author already exists
@@ -67,7 +70,7 @@ public class InMemoryAuthorRepository implements IAuthorRepository
 	@Override
 	public boolean existsDuplicate(Author author) 
 	{
-		for(Author a : authors.values())
+		for(Author a : database.authors.values())
 		{
 			if(a.checkEquality(author))
 			{
@@ -83,7 +86,7 @@ public class InMemoryAuthorRepository implements IAuthorRepository
 	@Override
 	public boolean existsDuplicate(Author author, int excludedAuthorId) 
 	{
-		for(Author a : authors.values())
+		for(Author a : database.authors.values())
 		{
 			if(a.checkEquality(author) && a.getAuthorId()!= excludedAuthorId)
 			{

@@ -17,6 +17,17 @@ public class Author
 		this.lastName = lastName;
 		this.nationality = nationality;
 	}
+	
+	//copy constructor
+	public Author(Author author)
+	{
+		Objects.requireNonNull(author, "Author cannot be null.");
+		
+		this.authorId = author.authorId;
+		this.firstName = author.firstName;
+		this.lastName = author.lastName;
+		this.nationality = author.nationality;
+	}
 
 	public int getAuthorId() 
 	{
