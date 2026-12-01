@@ -27,22 +27,42 @@ import com.bookshelf.model.Genre;
 import com.bookshelf.repository.interfaces.IBookRepository;
 import com.bookshelf.repository.interfaces.IGenreRepository;
 import com.bookshelf.service.classes.GenreService;
+import com.bookshelf.unitofwork.interfaces.IUnitOfWork;
+import com.bookshelf.unitofwork.interfaces.IUnitOfWorkFactory;
 
 @ExtendWith(MockitoExtension.class)
 public class GenreServiceTest 
 {
 	@Mock
-	private IGenreRepository repoMock;
+	private IUnitOfWorkFactory factoryMock;
 	
 	@Mock
-	private IBookRepository bookRepoMock;
+	private IUnitOfWork uowMock;
+	
+	@Mock
+	private IGenreRepository genreRepositoryMock;
+	
+	@Mock
+	private IBookRepository bookRepositoryMock;
 	
 	private GenreService service;
 	
 	@BeforeEach
 	void setUp()
 	{
-		service = new GenreService(repoMock, bookRepoMock);
+		service = new GenreService(factoryMock);
+	}
+	
+	//configures the unit of work 
+	private void mockUnitOfWork()
+	{
+	    when(factoryMock.create()).thenReturn(uowMock);
+	    when(uowMock.genres()).thenReturn(genreRepositoryMock);
+	}
+
+	private void mockBookRepository()
+	{
+	    when(uowMock.books()).thenReturn(bookRepositoryMock);
 	}
 	
 	//------------------ADD A GENRE TESTS
@@ -51,11 +71,13 @@ public class GenreServiceTest
 	public void addGenre_WhenGenreIsValid()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		Genre g = new Genre("Fantasy");
 		
-		when(repoMock.existsDuplicate(g)).thenReturn(false);
+		when(genreRepositoryMock.existsDuplicate(g)).thenReturn(false);
 		
-		when(repoMock.addGenre(g)).thenReturn(g);
+		when(genreRepositoryMock.addGenre(g)).thenReturn(g);
 		
 		//Act
 		Genre result = service.addGenre(g);
@@ -63,17 +85,24 @@ public class GenreServiceTest
 		//Assert
 		assertSame(g, result);
 		
-		verify(repoMock).existsDuplicate(g);
-		verify(repoMock).addGenre(g);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).existsDuplicate(g);
+		verify(genreRepositoryMock).addGenre(g);
+		
+		verify(uowMock).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void addGenre_WhenDuplicateGenre()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		Genre g = new Genre("Fantasy");
 		
-		when(repoMock.existsDuplicate(g)).thenReturn(true);
+		when(genreRepositoryMock.existsDuplicate(g)).thenReturn(true);
 		
 		//Act + Assert
 		DuplicateGenreException ex = assertThrows(DuplicateGenreException.class,
@@ -84,8 +113,13 @@ public class GenreServiceTest
 		
 		assertEquals(expectedMessage, actualMessage);
 		
-		verify(repoMock).existsDuplicate(g);
-		verify(repoMock, never()).addGenre(g);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).existsDuplicate(g);
+		verify(genreRepositoryMock, never()).addGenre(g);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
@@ -100,8 +134,7 @@ public class GenreServiceTest
 		
 		assertEquals(expectedMessage, actualMessage);
 		
-		verify(repoMock, never()).existsDuplicate(any(Genre.class));
-		verify(repoMock, never()).addGenre(any(Genre.class));
+		verify(factoryMock, never()).create();
 	}
 	
 	//------------------FIND A GENRE TESTS
@@ -110,10 +143,12 @@ public class GenreServiceTest
 	public void findGenreById_WhenGenreExists()
 	{
 		//Assert
+		mockUnitOfWork();
+		
 		int gId = 1;
 		Genre g = new Genre("Fantasy");
 		
-		when(repoMock.findGenreById(gId)).thenReturn(Optional.of(g));
+		when(genreRepositoryMock.findGenreById(gId)).thenReturn(Optional.of(g));
 		
 		//Act
 		Optional<Genre> foundGenre = service.findGenreById(gId);
@@ -122,16 +157,22 @@ public class GenreServiceTest
 		assertSame(g, foundGenre.get());
 		assertEquals(g.getName(), foundGenre.get().getName());
 		
-		verify(repoMock).findGenreById(gId);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).findGenreById(gId);
+		
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void findGenreById_WhenGenreDoesNotExist()
 	{
 		//Assert
+		mockUnitOfWork();
+		
 		int gId = 1;
 		
-		when(repoMock.findGenreById(gId)).thenReturn(Optional.empty());
+		when(genreRepositoryMock.findGenreById(gId)).thenReturn(Optional.empty());
 		
 		//Act
 		Optional<Genre> foundGenre = service.findGenreById(gId);
@@ -139,7 +180,11 @@ public class GenreServiceTest
 		//Assert
 		assertEquals(Optional.empty(), foundGenre);
 		
-		verify(repoMock).findGenreById(gId);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).findGenreById(gId);
+		
+		verify(uowMock).close();
 	}
 	
 	//------------------GET ALL GENRES TESTS
@@ -148,10 +193,12 @@ public class GenreServiceTest
 	public void getAllGenres_WhenGenresExist()
 	{
 		//Assert
+		mockUnitOfWork();
+		
 		Genre g1 = new Genre("Fantasy");
 		Genre g2 = new Genre("Adventure");
 		
-		when(repoMock.getAllGenres()).thenReturn(List.of(g1, g2));
+		when(genreRepositoryMock.getAllGenres()).thenReturn(List.of(g1, g2));
 		
 		//Act
 		List<Genre> genres = service.getAllGenres();
@@ -163,14 +210,20 @@ public class GenreServiceTest
 		
 		assertEquals(g2.getName(), genres.get(1).getName());
 		
-		verify(repoMock).getAllGenres();
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).getAllGenres();
+		
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void getAllGenres_WhenGenresDoNotExist()
 	{
 		//Assert
-		when(repoMock.getAllGenres()).thenReturn(List.of());
+		mockUnitOfWork();
+		
+		when(genreRepositoryMock.getAllGenres()).thenReturn(List.of());
 		
 		//Act
 		List<Genre> genres = service.getAllGenres();
@@ -178,7 +231,11 @@ public class GenreServiceTest
 		//Assert
 		assertTrue(genres.isEmpty());
 		
-		verify(repoMock).getAllGenres();
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).getAllGenres();
+		
+		verify(uowMock).close();
 	}
 	
 	//------------------UPDATE A GENRE TESTS
@@ -187,12 +244,14 @@ public class GenreServiceTest
 	public void updateGenre_WhenGenreIsValid()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int gId = 1;
 		Genre updatedG = new Genre("Fantasy");
 		
-		when(repoMock.existsDuplicate(updatedG, gId)).thenReturn(false);
+		when(genreRepositoryMock.existsDuplicate(updatedG, gId)).thenReturn(false);
 		
-		when(repoMock.updateGenre(gId, updatedG)).thenReturn(true);
+		when(genreRepositoryMock.updateGenre(gId, updatedG)).thenReturn(true);
 		
 		//Act
 		boolean result = service.updateGenre(gId, updatedG);
@@ -200,18 +259,25 @@ public class GenreServiceTest
 		//Assert
 		assertTrue(result);
 		
-		verify(repoMock).existsDuplicate(updatedG, gId);
-		verify(repoMock).updateGenre(gId, updatedG);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).existsDuplicate(updatedG, gId);
+		verify(genreRepositoryMock).updateGenre(gId, updatedG);
+		
+		verify(uowMock).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void updateGenre_WhenDuplicateGenre()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int gId = 1;
 		Genre updatedG = new Genre("Fantasy");
 		
-		when(repoMock.existsDuplicate(updatedG, gId)).thenReturn(true);
+		when(genreRepositoryMock.existsDuplicate(updatedG, gId)).thenReturn(true);
 		
 		//Act + Assert
 		DuplicateGenreException ex = assertThrows(DuplicateGenreException.class,
@@ -222,8 +288,13 @@ public class GenreServiceTest
 		
 		assertEquals(expectedMessage, actualMessage);
 		
-		verify(repoMock).existsDuplicate(updatedG, gId);
-		verify(repoMock, never()).updateGenre(gId, updatedG);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).existsDuplicate(updatedG, gId);
+		verify(genreRepositoryMock, never()).updateGenre(gId, updatedG);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
@@ -241,20 +312,26 @@ public class GenreServiceTest
 		
 		assertEquals(expectedMessage, actualMessage);
 		
-		verify(repoMock, never()).existsDuplicate(any(Genre.class));
-		verify(repoMock, never()).updateGenre(anyInt(), any(Genre.class));
+		verify(factoryMock, never()).create();
+		
+		verify(genreRepositoryMock, never()).existsDuplicate(any(Genre.class));
+		verify(genreRepositoryMock, never()).updateGenre(anyInt(), any(Genre.class));
+		
+		verify(uowMock, never()).commit();
 	}
 	
 	@Test
 	public void updateGenre_WhenGenreDoesNotExist()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int gId = 1;
 		Genre updatedG = new Genre("Fantasy");
 		
-		when(repoMock.existsDuplicate(updatedG, gId)).thenReturn(false);
+		when(genreRepositoryMock.existsDuplicate(updatedG, gId)).thenReturn(false);
 		
-		when(repoMock.updateGenre(gId, updatedG)).thenReturn(false);
+		when(genreRepositoryMock.updateGenre(gId, updatedG)).thenReturn(false);
 		
 		//Act
 		boolean result = service.updateGenre(gId, updatedG);
@@ -262,8 +339,13 @@ public class GenreServiceTest
 		//Assert
 		assertFalse(result);
 		
-		verify(repoMock).existsDuplicate(updatedG, gId);
-		verify(repoMock).updateGenre(gId, updatedG);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).existsDuplicate(updatedG, gId);
+		verify(genreRepositoryMock).updateGenre(gId, updatedG);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 	
 	//------------------DELETE A GENRE TESTS
@@ -272,16 +354,32 @@ public class GenreServiceTest
 	public void deleteGenre_WhenGenreExists()
 	{
 		//Arrange
+		mockUnitOfWork();
+		mockBookRepository();
+		
 		int gId = 1;
-				
-		when(repoMock.deleteGenre(gId)).thenReturn(true);
+		int notGId = 2;
+		int aId = 1;
+		int b1Id = 1;
+		int b2Id = 2;
 		
-		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
-				ReadingStatus.COMPLETED, 1, gId, 3);
-		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
-				ReadingStatus.COMPLETED, 2, 2, 4);
+		Genre g = new Genre("Distopy");
+		g.setGenreId(gId);
 		
-		when(bookRepoMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		Book b1 = new Book("1984", 1948, 200, ReadingStatus.COMPLETED,
+				aId, gId, 4);
+		b1.setBookId(b1Id);
+		
+		Book b2 = new Book("Nemesis", 1971, 2074, ReadingStatus.READING,
+				aId, notGId, null);
+		b2.setBookId(b2Id);
+		
+		when(genreRepositoryMock.findGenreById(gId)).thenReturn(Optional.of(g));		
+		when(bookRepositoryMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		
+		when(bookRepositoryMock.deleteBook(b1Id)).thenReturn(true);
+		
+		when(genreRepositoryMock.deleteGenre(gId)).thenReturn(true);
 		
 		//Act
 		boolean result = service.deleteGenre(gId);
@@ -289,16 +387,29 @@ public class GenreServiceTest
 		//Assert
 		assertTrue(result);
 		
-		verify(repoMock).deleteGenre(gId);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).findGenreById(gId);
+		
+		verify(bookRepositoryMock).getAllBooks();
+		verify(bookRepositoryMock).deleteBook(b1Id);
+		verify(bookRepositoryMock, never()).deleteBook(b2Id);
+		
+		verify(genreRepositoryMock).deleteGenre(gId);
+		
+		verify(uowMock).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
-	public void deleteGenre_WhenAuthorGenreDoesNotExist()
+	public void deleteGenre_WhenGenreDoesNotExist()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int gId = 1;
 				
-		when(repoMock.deleteGenre(gId)).thenReturn(false);
+		when(genreRepositoryMock.findGenreById(gId)).thenReturn(Optional.empty());
 		
 		//Act
 		boolean result = service.deleteGenre(gId);
@@ -306,6 +417,114 @@ public class GenreServiceTest
 		//Assert
 		assertFalse(result);
 		
-		verify(repoMock).deleteGenre(gId);
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).findGenreById(gId);
+		
+		verify(bookRepositoryMock, never()).getAllBooks();
+		verify(genreRepositoryMock, never()).deleteGenre(anyInt());
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
+	}
+	
+	@Test
+	public void deleteGenre_WhenGenreExistsBookCannotBeDeleted()
+	{
+		//Arrange
+		mockUnitOfWork();
+		mockBookRepository();
+		
+		int gId = 1;
+		int notGId = 2;
+		int aId = 1;
+		int b1Id = 1;
+		int b2Id = 2;
+		
+		Genre g = new Genre("Distopy");
+		g.setGenreId(gId);
+		
+		Book b1 = new Book("1984", 1948, 200, ReadingStatus.COMPLETED,
+				aId, gId, 4);
+		b1.setBookId(b1Id);
+		
+		Book b2 = new Book("Nemesis", 1971, 2074, ReadingStatus.READING,
+				aId, notGId, null);
+		b2.setBookId(b2Id);
+		
+		when(genreRepositoryMock.findGenreById(gId)).thenReturn(Optional.of(g));		
+		when(bookRepositoryMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		
+		when(bookRepositoryMock.deleteBook(b1Id)).thenReturn(false);
+		
+		//Act + Assert
+		IllegalStateException ex = assertThrows(IllegalStateException.class,
+				() -> service.deleteGenre(gId));
+		
+		assertEquals("Could not delete a book belonging to the genre.", ex.getMessage());
+		
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).findGenreById(gId);
+		
+		verify(bookRepositoryMock).getAllBooks();
+		verify(bookRepositoryMock).deleteBook(b1Id);
+		verify(bookRepositoryMock, never()).deleteBook(b2Id);
+		
+		verify(genreRepositoryMock, never()).deleteGenre(gId);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
+	}
+	
+	@Test
+	public void deleteGenre_WhenGenreExistsButCannotBeDeleted()
+	{
+		//Arrange
+		mockUnitOfWork();
+		mockBookRepository();
+		
+		int gId = 1;
+		int notGId = 2;
+		int aId = 1;
+		int b1Id = 1;
+		int b2Id = 2;
+		
+		Genre g = new Genre("Distopy");
+		g.setGenreId(gId);
+		
+		Book b1 = new Book("1984", 1948, 200, ReadingStatus.COMPLETED,
+				aId, gId, 4);
+		b1.setBookId(b1Id);
+		
+		Book b2 = new Book("Nemesis", 1971, 2074, ReadingStatus.READING,
+				aId, notGId, null);
+		b2.setBookId(b2Id);
+		
+		when(genreRepositoryMock.findGenreById(gId)).thenReturn(Optional.of(g));		
+		when(bookRepositoryMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		
+		when(bookRepositoryMock.deleteBook(b1Id)).thenReturn(true);
+		
+		when(genreRepositoryMock.deleteGenre(gId)).thenReturn(false);
+		
+		//Act + Assert
+		IllegalStateException ex = assertThrows(IllegalStateException.class,
+				() -> service.deleteGenre(gId));
+		
+		assertEquals("Could not delete the genre.", ex.getMessage());
+		
+		verify(factoryMock).create();
+		
+		verify(genreRepositoryMock).findGenreById(gId);
+		
+		verify(bookRepositoryMock).getAllBooks();
+		verify(bookRepositoryMock).deleteBook(b1Id);
+		verify(bookRepositoryMock, never()).deleteBook(b2Id);
+		
+		verify(genreRepositoryMock).deleteGenre(gId);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 }

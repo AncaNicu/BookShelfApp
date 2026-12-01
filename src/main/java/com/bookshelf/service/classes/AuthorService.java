@@ -121,7 +121,7 @@ public class AuthorService implements IAuthorService
 					boolean deleted = unitOfWork.books().deleteBook(
 							b.getBookId());
 					
-					//throws an exception to prevfent the transaction
+					//throws an exception to prevent the transaction
 					//from being committed
 					if(!deleted)
 					{
@@ -134,7 +134,7 @@ public class AuthorService implements IAuthorService
 			//deletes the author
 			boolean deleted = unitOfWork.authors().deleteAuthor(authorId);
 			
-			//throws an exception to prevfent the transaction
+			//throws an exception to prevent the transaction
 			//from being committed
 			if(!deleted)
 			{

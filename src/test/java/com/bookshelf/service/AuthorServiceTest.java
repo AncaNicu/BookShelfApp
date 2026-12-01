@@ -20,27 +20,49 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.bookshelf.enums.ReadingStatus;
 import com.bookshelf.exception.DuplicateAuthorException;
 import com.bookshelf.model.Author;
+import com.bookshelf.model.Book;
 import com.bookshelf.repository.interfaces.IAuthorRepository;
 import com.bookshelf.repository.interfaces.IBookRepository;
 import com.bookshelf.service.classes.AuthorService;
+import com.bookshelf.unitofwork.interfaces.IUnitOfWork;
+import com.bookshelf.unitofwork.interfaces.IUnitOfWorkFactory;
 
 @ExtendWith(MockitoExtension.class)
 public class AuthorServiceTest 
 {
 	@Mock
-	private IAuthorRepository repoMock;
+	private IUnitOfWorkFactory factoryMock;
 	
 	@Mock
-	private IBookRepository bookRepoMock;
+	private IUnitOfWork uowMock;
+	
+	@Mock
+	private IAuthorRepository authorRepositoryMock;
+	
+	@Mock
+	private IBookRepository bookRepositoryMock;
 	
 	private AuthorService service;
 	
 	@BeforeEach
 	void setUp()
 	{
-		service = new AuthorService(repoMock, bookRepoMock);
+		service = new AuthorService(factoryMock);
+	}
+	
+	//configures the unit of work 
+	private void mockUnitOfWork()
+	{
+	    when(factoryMock.create()).thenReturn(uowMock);
+	    when(uowMock.authors()).thenReturn(authorRepositoryMock);
+	}
+
+	private void mockBookRepository()
+	{
+	    when(uowMock.books()).thenReturn(bookRepositoryMock);
 	}
 	
 	//------------------ADD AN AUTHOR TESTS
@@ -49,35 +71,41 @@ public class AuthorServiceTest
 	public void addAuthor_WhenAuthorIsValid()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		Author a = new Author("Agatha", "Christie", "British");
 		
-		when(repoMock.existsDuplicate(a)).thenReturn(false);
+		when(authorRepositoryMock.existsDuplicate(a)).thenReturn(false);
 		
-		when(repoMock.addAuthor(a)).thenReturn(a);
+		when(authorRepositoryMock.addAuthor(a)).thenReturn(a);
 		
 		//Act
 		Author result = service.addAuthor(a);
 		
 		//Assert
-		//check if the reference of the result and the 
-		//initial author are the same
 		assertSame(a, result);
+
+		verify(factoryMock).create();
 		
-		//check that each method was called once
-		verify(repoMock).existsDuplicate(a);
-		verify(repoMock).addAuthor(a);
+		verify(authorRepositoryMock).existsDuplicate(a);
+		verify(authorRepositoryMock).addAuthor(a);
+		
+		verify(uowMock).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void addAuthor_WhenDuplicateAuthor()
 	{
 		//Arrange
-		Author a = new Author("Agatha", "Christie", "British");
+		mockUnitOfWork();
 		
-		when(repoMock.existsDuplicate(a)).thenReturn(true);
+		Author a = new Author("Agatha", "Christie", "British");
+				
+		when(authorRepositoryMock.existsDuplicate(a)).thenReturn(true);
 		
 		//Act + Assert
-		//chech if it throws an exception
+		//check if it throws an exception
 		DuplicateAuthorException ex = assertThrows(DuplicateAuthorException.class,
 				() -> service.addAuthor(a));
 		
@@ -87,10 +115,11 @@ public class AuthorServiceTest
 		//with the proper message
 		assertEquals(expectedMessage, actualMessage);
 		
-		//and repoMock.existsDuplicates() to have been called once
-		verify(repoMock).existsDuplicate(a);
-		//and repoMock.addAuthor() to have been called never
-		verify(repoMock, never()).addAuthor(a);
+		verify(authorRepositoryMock).existsDuplicate(a);
+		verify(authorRepositoryMock, never()).addAuthor(a);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
@@ -105,10 +134,7 @@ public class AuthorServiceTest
 		
 		assertEquals(expectedMessage, actualMessage);
 		
-		//check that repoMock.existsDuplicates() to have been called never
-		verify(repoMock, never()).existsDuplicate(any(Author.class));
-		//and repoMock.addAuthor() to have been called never
-		verify(repoMock, never()).addAuthor(any(Author.class));
+		verify(factoryMock, never()).create();
 	}
 	
 	//------------------FIND AN AUTHOR TESTS
@@ -117,10 +143,12 @@ public class AuthorServiceTest
 	public void findAuthorById_WhenAuthorExists()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int aId = 1;
 		Author a = new Author("Agatha", "Christie", "British");
 		
-		when(repoMock.findAuthorById(aId)).thenReturn(Optional.of(a));
+		when(authorRepositoryMock.findAuthorById(aId)).thenReturn(Optional.of(a));
 		
 		//Act
 		Optional<Author> foundAuthor = service.findAuthorById(aId);
@@ -131,16 +159,22 @@ public class AuthorServiceTest
 		assertEquals(a.getLastName(), foundAuthor.get().getLastName());
 		assertEquals(a.getNationality(), foundAuthor.get().getNationality());
 		
-		verify(repoMock).findAuthorById(aId);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).findAuthorById(aId);
+		
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void findAuthorById_WhenAuthorDoesNotExist()
 	{
 		//Assert
+		mockUnitOfWork();
+		
 		int aId = 1;
 		
-		when(repoMock.findAuthorById(aId)).thenReturn(Optional.empty());
+		when(authorRepositoryMock.findAuthorById(aId)).thenReturn(Optional.empty());
 		
 		//Act
 		Optional<Author> foundAuthor = service.findAuthorById(aId);
@@ -148,7 +182,11 @@ public class AuthorServiceTest
 		//Assert
 		assertEquals(Optional.empty(), foundAuthor);
 		
-		verify(repoMock).findAuthorById(aId);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).findAuthorById(aId);
+		
+		verify(uowMock).close();
 	}
 	
 	//------------------GET ALL AUTHORS TESTS
@@ -157,10 +195,12 @@ public class AuthorServiceTest
 	public void getAllAuthors_WhenAuthorsExist()
 	{
 		//Assert
+		mockUnitOfWork();
+		
 		Author a1 = new Author("Agatha", "Christie", "British");
 		Author a2 = new Author("Emily", "Dickinson", "British");
 		
-		when(repoMock.getAllAuthors()).thenReturn(List.of(a1, a2));
+		when(authorRepositoryMock.getAllAuthors()).thenReturn(List.of(a1, a2));
 		
 		//Act
 		List<Author> authors = service.getAllAuthors();
@@ -176,14 +216,20 @@ public class AuthorServiceTest
 		assertEquals(a2.getLastName(), authors.get(1).getLastName());
 		assertEquals(a2.getNationality(), authors.get(1).getNationality());
 		
-		verify(repoMock).getAllAuthors();
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).getAllAuthors();
+		
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void getAllAuthors_WhenAuthorsDoNotExist()
 	{
 		//Assert
-		when(repoMock.getAllAuthors()).thenReturn(List.of());
+		mockUnitOfWork();
+		
+		when(authorRepositoryMock.getAllAuthors()).thenReturn(List.of());
 		
 		//Act
 		List<Author> authors = service.getAllAuthors();
@@ -191,7 +237,11 @@ public class AuthorServiceTest
 		//Assert
 		assertTrue(authors.isEmpty());
 		
-		verify(repoMock).getAllAuthors();
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).getAllAuthors();
+		
+		verify(uowMock).close();
 	}
 	
 	//------------------UPDATE AN AUTHOR TESTS
@@ -200,12 +250,14 @@ public class AuthorServiceTest
 	public void updateAuthor_WhenAuthorIsValid()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int aId = 1;
 		Author updatedA = new Author("Agatha", "Christie", "British");
 		
-		when(repoMock.existsDuplicate(updatedA, aId)).thenReturn(false);
+		when(authorRepositoryMock.existsDuplicate(updatedA, aId)).thenReturn(false);
 		
-		when(repoMock.updateAuthor(aId, updatedA)).thenReturn(true);
+		when(authorRepositoryMock.updateAuthor(aId, updatedA)).thenReturn(true);
 		
 		//Act
 		boolean result = service.updateAuthor(aId, updatedA);
@@ -213,21 +265,27 @@ public class AuthorServiceTest
 		//Assert
 		assertTrue(result);
 		
-		verify(repoMock).existsDuplicate(updatedA, aId);
-		verify(repoMock).updateAuthor(aId, updatedA);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).existsDuplicate(updatedA, aId);
+		verify(authorRepositoryMock).updateAuthor(aId, updatedA);
+		
+		verify(uowMock).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void updateAuthor_WhenDuplicateAuthor()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int aId = 1;
 		Author updatedA = new Author("Agatha", "Christie", "British");
 		
-		when(repoMock.existsDuplicate(updatedA, aId)).thenReturn(true);
+		when(authorRepositoryMock.existsDuplicate(updatedA, aId)).thenReturn(true);
 		
 		//Act + Assert
-		//chech if it throws an exception
 		DuplicateAuthorException ex = assertThrows(DuplicateAuthorException.class,
 				() -> service.updateAuthor(aId, updatedA));
 		
@@ -237,10 +295,13 @@ public class AuthorServiceTest
 		//with the proper message
 		assertEquals(expectedMessage, actualMessage);
 		
-		//and repoMock.existsDuplicates() to have been called once
-		verify(repoMock).existsDuplicate(updatedA, aId);
-		//and repoMock.addAuthor() to have been called never
-		verify(repoMock, never()).updateAuthor(aId, updatedA);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).existsDuplicate(updatedA, aId);
+		verify(authorRepositoryMock, never()).updateAuthor(aId, updatedA);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
@@ -258,22 +319,26 @@ public class AuthorServiceTest
 		
 		assertEquals(expectedMessage, actualMessage);
 		
-		//check that repoMock.existsDuplicates() to have been called never
-		verify(repoMock, never()).existsDuplicate(any(Author.class));
-		//and repoMock.addAuthor() to have been called never
-		verify(repoMock, never()).updateAuthor(anyInt(), any(Author.class));
+		verify(factoryMock, never()).create();
+		
+		verify(authorRepositoryMock, never()).existsDuplicate(any(Author.class));
+		verify(authorRepositoryMock, never()).updateAuthor(anyInt(), any(Author.class));
+		
+		verify(uowMock, never()).commit();
 	}
 	
 	@Test
 	public void updateAuthor_WhenAuthorDoesNotExist()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int aId = 1;
 		Author updatedA = new Author("Agatha", "Christie", "British");
 		
-		when(repoMock.existsDuplicate(updatedA, aId)).thenReturn(false);
+		when(authorRepositoryMock.existsDuplicate(updatedA, aId)).thenReturn(false);
 		
-		when(repoMock.updateAuthor(aId, updatedA)).thenReturn(false);
+		when(authorRepositoryMock.updateAuthor(aId, updatedA)).thenReturn(false);
 		
 		//Act
 		boolean result = service.updateAuthor(aId, updatedA);
@@ -281,8 +346,13 @@ public class AuthorServiceTest
 		//Assert
 		assertFalse(result);
 		
-		verify(repoMock).existsDuplicate(updatedA, aId);
-		verify(repoMock).updateAuthor(aId, updatedA);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).existsDuplicate(updatedA, aId);
+		verify(authorRepositoryMock).updateAuthor(aId, updatedA);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 	
 	//------------------DELETE AN AUTHOR TESTS
@@ -291,9 +361,32 @@ public class AuthorServiceTest
 	public void deleteAuthor_WhenAuthorExists()
 	{
 		//Arrange
+		mockUnitOfWork();
+		mockBookRepository();
+		
 		int aId = 1;
+		int notAId = 2;
+		int gId = 1;
+		int b1Id = 1;
+		int b2Id = 2;
+		
+		Author a = new Author("George", "Orwell", "British");
+		a.setAuthorId(aId);
+		
+		Book b1 = new Book("1984", 1948, 200, ReadingStatus.COMPLETED,
+				aId, gId, 4);
+		b1.setBookId(b1Id);
+		
+		Book b2 = new Book("Nemesis", 1971, 2074, ReadingStatus.READING,
+				notAId, gId, null);
+		b2.setBookId(b2Id);
+		
+		when(authorRepositoryMock.findAuthorById(aId)).thenReturn(Optional.of(a));
+		when(bookRepositoryMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		
+		when(bookRepositoryMock.deleteBook(b1Id)).thenReturn(true);
 				
-		when(repoMock.deleteAuthor(aId)).thenReturn(true);
+		when(authorRepositoryMock.deleteAuthor(aId)).thenReturn(true);
 		
 		//Act
 		boolean result = service.deleteAuthor(aId);
@@ -301,16 +394,29 @@ public class AuthorServiceTest
 		//Assert
 		assertTrue(result);
 		
-		verify(repoMock).deleteAuthor(aId);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).findAuthorById(aId);
+		
+		verify(bookRepositoryMock).getAllBooks();
+		verify(bookRepositoryMock).deleteBook(b1Id);
+		verify(bookRepositoryMock, never()).deleteBook(b2Id);
+		
+		verify(authorRepositoryMock).deleteAuthor(aId);
+		
+		verify(uowMock).commit();
+		verify(uowMock).close();
 	}
 	
 	@Test
 	public void deleteAuthor_WhenAuthorDoesNotExist()
 	{
 		//Arrange
+		mockUnitOfWork();
+		
 		int aId = 1;
-				
-		when(repoMock.deleteAuthor(aId)).thenReturn(false);
+			
+		when(authorRepositoryMock.findAuthorById(aId)).thenReturn(Optional.empty());
 		
 		//Act
 		boolean result = service.deleteAuthor(aId);
@@ -318,6 +424,112 @@ public class AuthorServiceTest
 		//Assert
 		assertFalse(result);
 		
-		verify(repoMock).deleteAuthor(aId);
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).findAuthorById(aId);
+		
+		verify(bookRepositoryMock, never()).getAllBooks();
+		verify(authorRepositoryMock, never()).deleteAuthor(anyInt());
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
+	}
+	
+	@Test
+	public void deleteAuthor_WhenAuthorExistsBookCannotBeDeleted()
+	{
+		//Arrange
+		mockUnitOfWork();
+		mockBookRepository();
+		
+		int aId = 1;
+		int notAId = 2;
+		int gId = 1;
+		int b1Id = 1;
+		int b2Id = 2;
+		
+		Author a = new Author("George", "Orwell", "British");
+		
+		Book b1 = new Book("1984", 1948, 200, ReadingStatus.COMPLETED,
+				aId, gId, 4);
+		b1.setBookId(b1Id);
+		
+		Book b2 = new Book("Nemesis", 1971, 2074, ReadingStatus.READING,
+				notAId, gId, null);
+		b2.setBookId(b2Id);
+		
+		when(authorRepositoryMock.findAuthorById(aId)).thenReturn(Optional.of(a));
+		when(bookRepositoryMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		
+		when(bookRepositoryMock.deleteBook(b1Id)).thenReturn(false);
+						
+		//Act + Assert
+		IllegalStateException ex = assertThrows(IllegalStateException.class,
+				() -> service.deleteAuthor(aId));
+		
+		assertEquals("Could not delete a book belonging to the author.", ex.getMessage());
+		
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).findAuthorById(aId);
+		
+		verify(bookRepositoryMock).getAllBooks();
+		verify(bookRepositoryMock).deleteBook(b1Id);
+		verify(bookRepositoryMock, never()).deleteBook(b2Id);
+		
+		verify(authorRepositoryMock, never()).deleteAuthor(aId);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
+	}
+	
+	@Test
+	public void deleteAuthor_WhenAuthorExistsButCannotBeDeleted()
+	{
+		//Arrange
+		mockUnitOfWork();
+		mockBookRepository();
+		
+		int aId = 1;
+		int notAId = 2;
+		int gId = 1;
+		int b1Id = 1;
+		int b2Id = 2;
+		
+		Author a = new Author("George", "Orwell", "British");
+		
+		Book b1 = new Book("1984", 1948, 200, ReadingStatus.COMPLETED,
+				aId, gId, 4);
+		b1.setBookId(b1Id);
+		
+		Book b2 = new Book("Nemesis", 1971, 2074, ReadingStatus.READING,
+				notAId, gId, null);
+		b2.setBookId(b2Id);
+		
+		when(authorRepositoryMock.findAuthorById(aId)).thenReturn(Optional.of(a));
+		when(bookRepositoryMock.getAllBooks()).thenReturn(List.of(b1, b2));
+		
+		when(bookRepositoryMock.deleteBook(b1Id)).thenReturn(true);
+				
+		when(authorRepositoryMock.deleteAuthor(aId)).thenReturn(false);
+		
+		//Act + Assert
+		IllegalStateException ex = assertThrows(IllegalStateException.class,
+				() -> service.deleteAuthor(aId));
+		
+		assertEquals("Could not delete the author.", ex.getMessage());
+		
+		verify(factoryMock).create();
+		
+		verify(authorRepositoryMock).findAuthorById(aId);
+		
+		verify(bookRepositoryMock).getAllBooks();
+		verify(bookRepositoryMock).deleteBook(b1Id);
+		verify(bookRepositoryMock, never()).deleteBook(b2Id);
+		
+		verify(authorRepositoryMock).deleteAuthor(aId);
+		
+		verify(uowMock, never()).commit();
+		verify(uowMock).close();
 	}
 }
