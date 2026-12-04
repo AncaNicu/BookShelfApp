@@ -2,6 +2,7 @@ package com.bookshelf.repository.inmemory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -18,10 +19,13 @@ public class InMemoryBookRepositoryTest
 {
 	private IBookRepository repository;
 	
+	private InMemoryDatabase database;
+	
 	@BeforeEach
 	public void setUp()
 	{
-		repository = new InMemoryBookRepository();
+		database = new InMemoryDatabase();
+		repository = new InMemoryBookRepository(database);
 	}
 	
 	//--------------------------ADD BOOK TESTS
@@ -38,6 +42,25 @@ public class InMemoryBookRepositoryTest
 		//Assert
 		assertEquals(1, addedB.getBookId());
 		assertTrue(b.checkEquality(addedB));
+		assertEquals(b.getStatus(), addedB.getStatus());
+		assertEquals(b.getRating(), addedB.getRating());
+	}
+	
+	@Test
+	public void addBook_WhenNullRating()
+	{
+		//Arrange
+		Book b = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, null);
+		
+		//Act
+		Book addedB = repository.addBook(b);
+		
+		//Assert
+		assertEquals(1, addedB.getBookId());
+		assertTrue(b.checkEquality(addedB));
+		assertEquals(b.getStatus(), addedB.getStatus());
+		assertNull(addedB.getRating());
 	}
 	
 	@Test
@@ -67,19 +90,6 @@ public class InMemoryBookRepositoryTest
 		assertEquals(20, addedB2.getGenreId());
 	}
 	
-	/*@Test
-	public void addNullBook_ThrowsException()
-	{		
-		//Act + Assert
-		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-				() -> repository.addBook(null));
-		
-		String expectedMessage = "The book to be added cannot be null.";
-		String actualMessage = ex.getMessage();
-		
-		assertEquals(expectedMessage, actualMessage);
-	}*/
-	
 	//--------------------------FIND A BOOK TESTS
 	
 	@Test
@@ -98,6 +108,8 @@ public class InMemoryBookRepositoryTest
 		assertTrue(result.isPresent());
 		assertEquals(bId, result.get().getBookId());
 		assertTrue(b.checkEquality(result.get()));
+		assertEquals(b.getStatus(), result.get().getStatus());
+		assertEquals(b.getRating(), result.get().getRating());
 	}
 	
 	@Test
@@ -139,8 +151,8 @@ public class InMemoryBookRepositoryTest
 		
 		//Assert
 		assertEquals(2, books.size());
-		assertTrue(books.contains(b1));
-		assertTrue(books.contains(b2));
+		assertTrue(books.stream().anyMatch(b -> b.checkEquality(b1)));
+		assertTrue(books.stream().anyMatch(b -> b.checkEquality(b2)));
 	}
 	
 	//--------------------------UPDATE A BOOK TESTS
@@ -164,6 +176,8 @@ public class InMemoryBookRepositoryTest
 		assertEquals(bId, 
 				result.get().getBookId());
 		assertTrue(updatedB.checkEquality(result.get()));
+		assertEquals(b.getStatus(), addedB.getStatus());
+		assertEquals(b.getRating(), addedB.getRating());
 	}
 	
 	@Test
@@ -176,19 +190,6 @@ public class InMemoryBookRepositoryTest
 		//Act + Assert
 		assertFalse(repository.updateBook(1, updatedB));
 	}
-	
-	/*@Test
-	public void updateNullBook_ThrowsException()
-	{
-		//Act + Assert
-		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-				() -> repository.updateBook(1, null));
-		
-		String expectedMessage = "The book to be updated cannot be null.";
-		String actualMessage = ex.getMessage();
-		
-		assertEquals(expectedMessage, actualMessage);
-	}*/
 	
 	//--------------------------DELETE A BOOK TESTS
 	@Test 
@@ -233,5 +234,181 @@ public class InMemoryBookRepositoryTest
 	{	
 		//Act + Assert
 		assertFalse(repository.deleteBook(1));
+	}
+	
+	//--------------------------DUPLICATE BOOK TESTS -> ADD OPERATION
+	
+	@Test
+	public void existDuplicatesForAdd_WhenNoBooks()
+	{
+		//Arrange
+		Book b = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		b.setBookId(1);
+		
+		//Act
+		boolean result = repository.existsDuplicate(b);
+		
+		//Assert
+		assertFalse(result);
+	}
+	
+	@Test
+	public void existDuplicatesForAdd_WhenBookExists()
+	{
+		//Arrange
+		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		b1.setBookId(1);
+		b2.setBookId(2);
+		
+		repository.addBook(b1);
+		repository.addBook(b2);
+		
+		Book addedBook = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		
+		//Act
+		boolean result = repository.existsDuplicate(addedBook);
+		
+		//Assert
+		assertTrue(result);
+	}
+	
+	@Test
+	public void existDuplicatesForAdd_WhenBookDoesNotExist()
+	{
+		//Arrange
+		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		b1.setBookId(1);
+		b2.setBookId(2);
+		
+		repository.addBook(b1);
+		repository.addBook(b2);
+		
+		Book addedBook = new Book("Nemesis", 1971, 290,
+				ReadingStatus.COMPLETED, 3, 3, 5);
+		
+		//Act
+		boolean result = repository.existsDuplicate(addedBook);
+		
+		//Assert
+		assertFalse(result);
+	}
+	
+	@Test
+	public void existDuplicatesForAdd_WhenBookExistsWithDifferentStatusOrRating()
+	{
+		//Arrange
+		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		b1.setBookId(1);
+		b2.setBookId(2);
+		
+		repository.addBook(b1);
+		repository.addBook(b2);
+		
+		Book addedBook1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.READING, 1, 1, 3);
+		
+		Book addedBook2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 2);
+		
+		//Act
+		boolean result1 = repository.existsDuplicate(addedBook1);
+		boolean result2 = repository.existsDuplicate(addedBook2);
+		
+		//Assert
+		assertTrue(result1);
+		assertTrue(result2);
+	}
+	
+	//--------------------------DUPLICATE BOOK TESTS -> UPDATE OPERATION
+	
+	@Test
+	public void existDuplicatesForUpdate_WhenMatchingBookIdIsExcludedId()
+	{
+		//Arrange
+		int id = 1;
+		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		b1.setBookId(id);
+		b2.setBookId(2);
+		
+		repository.addBook(b1);
+		repository.addBook(b2);
+		
+		Book updatedBook = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		updatedBook.setBookId(id);
+		
+		//Act
+		boolean result = repository.existsDuplicate(updatedBook, id);
+		
+		//Assert
+		assertFalse(result);
+	}
+	
+	@Test
+	public void existDuplicatesForUpdate_WhenMatchingBookExists()
+	{
+		//Arrange
+		int id = 1;
+		int notId = 2;
+		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		b1.setBookId(id);
+		b2.setBookId(notId);
+		
+		repository.addBook(b1);
+		repository.addBook(b2);
+		
+		Book updatedBook = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		updatedBook.setBookId(id);
+		
+		//Act
+		boolean result = repository.existsDuplicate(updatedBook, id);
+		
+		//Assert
+		assertTrue(result);
+	}
+	
+	@Test
+	public void existDuplicatesForUpdate_WhenMatchingBookDoesNotExist()
+	{
+		//Arrange
+		int id = 1;
+		int notId = 2;
+		Book b1 = new Book("The Wonderful Wizard of Oz", 1900, 200,
+				ReadingStatus.COMPLETED, 1, 1, 3);
+		Book b2 = new Book("Murder on the Orient Express", 1934, 310,
+				ReadingStatus.COMPLETED, 2, 2, 4);
+		b1.setBookId(id);
+		b2.setBookId(notId);
+		
+		repository.addBook(b1);
+		repository.addBook(b2);
+		
+		Book updatedBook = new Book("Nemesis", 1971, 290,
+				ReadingStatus.COMPLETED, 3, 3, 5);
+		updatedBook.setBookId(id);
+		
+		//Act
+		boolean result = repository.existsDuplicate(updatedBook, id);
+		
+		//Assert
+		assertFalse(result);
 	}
 }

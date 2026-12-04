@@ -17,10 +17,13 @@ public class InMemoryGenreRepositoryTest
 {
 	private IGenreRepository repository;
 	
+	private InMemoryDatabase database;
+	
 	@BeforeEach
 	public void setUp()
 	{
-		repository = new InMemoryGenreRepository();
+		database = new InMemoryDatabase();
+		repository = new InMemoryGenreRepository(database);
 	}
 	
 	//--------------------------ADD GENRE TESTS
@@ -123,8 +126,8 @@ public class InMemoryGenreRepositoryTest
 		
 		//Assert
 		assertEquals(2, genres.size());
-		assertTrue(genres.contains(g1));
-		assertTrue(genres.contains(g2));
+		assertTrue(genres.stream().anyMatch(g -> g.checkEquality(g1)));
+		assertTrue(genres.stream().anyMatch(g -> g.checkEquality(g2)));
 	}
 	
 	//--------------------------UPDATE A GENRE TESTS
@@ -209,5 +212,136 @@ public class InMemoryGenreRepositoryTest
 	{	
 		//Act + Assert
 		assertFalse(repository.deleteGenre(1));
+	}
+	
+	//--------------------------DUPLICATE GENRE TESTS -> ADD OPERATION
+	
+	@Test 
+	public void existDuplicatesForAdd_WhenNoGenre()
+	{
+		//Arrange
+		Genre g = new Genre("Thriller");
+		g.setGenreId(1);
+		
+		//Act
+		boolean result = repository.existsDuplicate(g);
+		
+		//Assert
+		assertFalse(result);
+	}
+	
+	@Test
+	public void existDuplicatesForAdd_WhenGenreExists()
+	{
+		//Arrange
+		Genre g1 = new Genre("Crime");
+		Genre g2 = new Genre("Thriller");
+		g1.setGenreId(1);
+		g2.setGenreId(2);
+		
+		repository.addGenre(g1);
+		repository.addGenre(g2);
+		
+		Genre addedGenre = new Genre("Crime");
+		
+		//Act
+		boolean result = repository.existsDuplicate(addedGenre);
+		
+		//Assert
+		assertTrue(result);
+	}
+	
+	@Test
+	public void existDuplicatesForAdd_WhenGenreDoesNotExist()
+	{
+		//Arrange
+		Genre g1 = new Genre("Crime");
+		Genre g2 = new Genre("Thriller");
+		g1.setGenreId(1);
+		g2.setGenreId(2);
+		
+		repository.addGenre(g1);
+		repository.addGenre(g2);
+		
+		Genre addedGenre = new Genre("Fantasy");
+		
+		//Act
+		boolean result = repository.existsDuplicate(addedGenre);
+		
+		//Assert
+		assertFalse(result);
+	}
+	
+	//--------------------------DUPLICATE GENRE TESTS -> UPDATE OPERATION
+	
+	@Test
+	public void existDuplicatesForUpdate_WhenMatchingGenreIdIsExcludedId()
+	{
+		//Arrange
+		int id = 1;
+		Genre g1 = new Genre("Crime");
+		Genre g2 = new Genre("Thriller");
+		g1.setGenreId(1);
+		g2.setGenreId(2);
+		
+		repository.addGenre(g1);
+		repository.addGenre(g2);
+		
+		Genre updatedGenre = new Genre("Crime");
+		updatedGenre.setGenreId(id);
+		
+		//Act
+		boolean result = repository.existsDuplicate(updatedGenre, id);
+		
+		//Assert
+		assertFalse(result);
+	}
+	
+	@Test
+	public void existDuplicatesForUpdate_WhenMatchingGenreExists()
+	{
+		//Arrange
+		int id = 1;
+		int notId = 2;
+		Genre g1 = new Genre("Crime");
+		Genre g2 = new Genre("Thriller");
+		g1.setGenreId(id);
+		g2.setGenreId(notId);
+		
+		repository.addGenre(g1);
+		repository.addGenre(g2);
+		
+		Genre updatedGenre = new Genre("Thriller");
+		updatedGenre.setGenreId(id);
+		
+		//Act
+		boolean result = repository.existsDuplicate(updatedGenre, id);
+		
+		//Assert
+		assertTrue(result);
+	}
+	
+	@Test
+	public void existDuplicatesForUpdate_WhenMatchingGenreDoesNotExist()
+	{
+		//Arrange
+		int id = 1;
+		int notId = 2;
+		Genre g1 = new Genre("Crime");
+		Genre g2 = new Genre("Thriller");
+		g1.setGenreId(id);
+		g2.setGenreId(notId);
+		
+		repository.addGenre(g1);
+		repository.addGenre(g2);
+		
+		Genre updatedGenre = new Genre("Fantasy");
+		updatedGenre.setGenreId(id);
+		
+		//Act
+		boolean result = repository.existsDuplicate(updatedGenre, id);
+		
+		//Assert
+		assertFalse(result);
 	}
 }
