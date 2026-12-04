@@ -60,19 +60,6 @@ public class InMemoryGenreRepositoryTest
 		assertTrue(g2.checkEquality(addedG2));
 	}
 	
-	/*@Test
-	public void addNullGenre_ThrowsException()
-	{
-		//Act + Assert
-		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-				() -> repository.addGenre(null));
-		
-		String expectedMessage = "The genre to be added cannot be null.";
-		String actualMessage = ex.getMessage();
-		
-		assertEquals(expectedMessage, actualMessage);
-	}*/
-	
 	//--------------------------FIND A GENRE TESTS
 	@Test
 	public void findGenreById_WhenGenreExists()
@@ -159,19 +146,6 @@ public class InMemoryGenreRepositoryTest
 		//Act + Assert
 		assertFalse(repository.updateGenre(1, updatedG));
 	}
-	
-	/*@Test
-	public void updateNullGenre_ThrowsException()
-	{
-		//Act + Assert
-		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-				() -> repository.updateGenre(1, null));
-		
-		String expectedMessage = "The genre to be updated cannot be null.";
-		String actualMessage = ex.getMessage();
-		
-		assertEquals(expectedMessage, actualMessage);
-	}*/
 	
 	//--------------------------DELETE A GENRE TESTS
 	@Test 
