@@ -42,6 +42,4 @@ public final class JdbcConnectionScope implements AutoCloseable
 			connection.close();
 		}
 	}
-	
-	
 }

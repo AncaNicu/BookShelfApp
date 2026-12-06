@@ -23,5 +23,6 @@ application-local.properties
 Thumbs.db
 desktop.ini
 
-# Local database configuration
+# Local database configuration (app + test bd)
 /config/db.properties
+/config/db-test.properties

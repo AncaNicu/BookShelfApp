@@ -42,8 +42,6 @@ public class JdbcGenreRepository implements IGenreRepository
 			PreparedStatement statement = scope.getConnection().
 					prepareStatement(sql, Statement.RETURN_GENERATED_KEYS))
 		{
-			
-			
 			statement.setString(1, genre.getName());
 			
 			int affectedRows = statement.executeUpdate();

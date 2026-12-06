@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Objects;
 import java.util.Properties;
 
 public final class DatabaseConnection
@@ -19,11 +20,21 @@ public final class DatabaseConnection
         //Utility class: prevent instantiation.
     }
 
+    //provides the connection for running the app
+    //using the app db configuration
     public static Connection getConnection() throws SQLException
     {
+    	return getConnection(CONFIG_PATH);
+    }
+    
+    //allows a different configuration file
+    public static Connection getConnection(Path configPath) throws SQLException
+    {
+    	Objects.requireNonNull(configPath, "Configuration path cannot be null.");
+    	 
         Properties properties = new Properties();
 
-        try (InputStream input = Files.newInputStream(CONFIG_PATH))
+        try (InputStream input = Files.newInputStream(configPath))
         {
             properties.load(input);
         }

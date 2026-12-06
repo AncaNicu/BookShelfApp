@@ -1,4 +1,4 @@
-package com.bookshelf.unitofwork.classes;
+package com.bookshelf.unitofwork;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.bookshelf.model.Genre;
+import com.bookshelf.unitofwork.classes.InMemoryUnitOfWorkFactory;
 import com.bookshelf.unitofwork.interfaces.IUnitOfWork;
 import com.bookshelf.unitofwork.interfaces.IUnitOfWorkFactory;
 
