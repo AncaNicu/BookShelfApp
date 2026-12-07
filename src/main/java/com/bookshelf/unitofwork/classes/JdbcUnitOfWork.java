@@ -27,14 +27,27 @@ public class JdbcUnitOfWork implements IUnitOfWork
     //committed or rolled back
     private boolean completed;
 
+    //constructor with the db connection
     public JdbcUnitOfWork()
     {
+    	this((Connection) null);
+    }
+    
+    public JdbcUnitOfWork(Connection conn)
+    {	
     	Connection openedConnection = null;
     	
     	try
     	{
-    		//opens a db connection
-    		openedConnection = DatabaseConnection.getConnection();
+        	if(conn == null)
+        	{
+        		openedConnection = DatabaseConnection.getConnection();
+        	}
+        	else
+        	{
+        		openedConnection = conn;
+        	}
+
     		//and sets it to not autocommit
     		//so that we can decide when to commit the changes
     		openedConnection.setAutoCommit(false);
